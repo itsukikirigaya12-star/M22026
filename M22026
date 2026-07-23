@@ -1,0 +1,370 @@
+--[[
+    MM2 MOBILE HACKER PANEL - V6 PERFECTED
+    Features: True Velocity Dsync, Perfect Center Aim Assist (Priority), Fixed Grab Gun
+]]
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local localPlayer = Players.LocalPlayer
+
+-- ==========================================
+-- UNDETECTABLE ANTI-CHEAT BYPASS
+-- ==========================================
+pcall(function()
+	local mt = getrawmetatable(game)
+	local oldIndex = mt.__index
+	setreadonly(mt, false)
+	
+	mt.__index = newcclosure(function(t, k)
+		if not checkcaller() and t:IsA("Humanoid") and (k == "WalkSpeed" or k == "JumpPower") then
+			return 16 
+		end
+		return oldIndex(t, k)
+	end)
+	
+	setreadonly(mt, true)
+end)
+
+-- GUI Protection
+local guiParent
+pcall(function()
+	guiParent = (gethui and gethui()) or CoreGui:FindFirstChild("RobloxGui") or CoreGui
+end)
+if not guiParent then
+	guiParent = localPlayer:WaitForChild("PlayerGui")
+end
+
+local ROLE_COLORS = {
+	murderer = Color3.fromRGB(255, 45, 45),
+	innocent = Color3.fromRGB(40, 255, 95),
+	sheriff = Color3.fromRGB(40, 135, 255),
+	unknown = Color3.fromRGB(150, 160, 155)
+}
+
+local toggles = {
+	chams = true,
+	jump = false,
+	aimAssist = false,
+	antiAim = false,
+	walkspeed = 16,
+	autoGrab = false
+}
+
+local playerRoles = {}
+
+local previousGui = guiParent:FindFirstChild("MM2MobilePanel")
+if previousGui then previousGui:Destroy() end
+
+local function create(className, properties, parent)
+	local object = Instance.new(className)
+	for prop, val in pairs(properties) do object[prop] = val end
+	object.Parent = parent
+	return object
+end
+
+-- Main GUI
+local screenGui = create("ScreenGui", { Name = "MM2MobilePanel", ResetOnSpawn = false }, guiParent)
+
+local panel = create("Frame", {
+	Name = "MainPanel",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.new(0.85, 0, 0.65, 0),
+	BackgroundColor3 = Color3.fromRGB(10, 15, 12),
+	BorderSizePixel = 0,
+	Active = true,
+}, screenGui)
+
+create("UISizeConstraint", { MinSize = Vector2.new(260, 360), MaxSize = Vector2.new(350, 500) }, panel)
+create("UICorner", { CornerRadius = UDim.new(0, 9) }, panel)
+create("UIStroke", { Color = Color3.fromRGB(0, 255, 100), Thickness = 1.5 }, panel)
+
+local header = create("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Color3.fromRGB(15, 25, 20), BorderSizePixel = 0, Active = true }, panel)
+create("UICorner", { CornerRadius = UDim.new(0, 9) }, header)
+create("Frame", { Size = UDim2.new(1, 0, 0, 10), Position = UDim2.new(0, 0, 1, -10), BackgroundColor3 = Color3.fromRGB(15, 25, 20), BorderSizePixel = 0 }, header)
+
+create("TextLabel", { Size = UDim2.new(1, -50, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = "MM2 DELTA TERMINAL", TextColor3 = Color3.fromRGB(60, 255, 120), Font = Enum.Font.Code, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left }, header)
+
+local closeBtn = create("TextButton", { Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -38, 0, 5), BackgroundColor3 = Color3.fromRGB(45, 15, 18), Text = "X", TextColor3 = Color3.fromRGB(255, 75, 75), Font = Enum.Font.Code, TextSize = 18, AutoButtonColor = true }, header)
+create("UICorner", { CornerRadius = UDim.new(0, 6) }, closeBtn)
+
+local reopenBtn = create("TextButton", { Size = UDim2.fromOffset(50, 50), Position = UDim2.new(0, 10, 0.5, -25), BackgroundColor3 = Color3.fromRGB(15, 25, 20), Text = "MM2", TextColor3 = Color3.fromRGB(60, 255, 120), Font = Enum.Font.Code, TextSize = 16, Visible = false, AutoButtonColor = true }, screenGui)
+create("UICorner", { CornerRadius = UDim.new(1, 0) }, reopenBtn)
+create("UIStroke", { Color = Color3.fromRGB(0, 255, 100), Thickness = 1.5 }, reopenBtn)
+
+local scroll = create("ScrollingFrame", { Position = UDim2.fromOffset(10, 45), Size = UDim2.new(1, -20, 1, -55), BackgroundTransparency = 1, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromRGB(0, 255, 100), Active = true, ScrollingDirection = Enum.ScrollingDirection.Y }, panel)
+local listLayout = create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
+
+listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	scroll.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 20)
+end)
+
+local function createToggle(name, text, order)
+	local btn = create("TextButton", { Size = UDim2.new(1, 0, 0, 35), BackgroundColor3 = Color3.fromRGB(20, 35, 25), Text = (toggles[name] and "[ ON ] " or "[ OFF ] ") .. text, TextColor3 = toggles[name] and Color3.fromRGB(60, 255, 120) or Color3.fromRGB(255, 80, 80), Font = Enum.Font.Code, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order }, scroll)
+	create("UICorner", { CornerRadius = UDim.new(0, 5) }, btn)
+	create("UIPadding", { PaddingLeft = UDim.new(0, 10) }, btn)
+	
+	btn.Activated:Connect(function()
+		toggles[name] = not toggles[name]
+		btn.Text = (toggles[name] and "[ ON ] " or "[ OFF ] ") .. text
+		btn.TextColor3 = toggles[name] and Color3.fromRGB(60, 255, 120) or Color3.fromRGB(255, 80, 80)
+	end)
+end
+
+local function createSlider(name, text, min, max, order)
+	local container = create("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.fromRGB(20, 35, 25), LayoutOrder = order }, scroll)
+	create("UICorner", { CornerRadius = UDim.new(0, 5) }, container)
+	local label = create("TextLabel", { Size = UDim2.new(1, -20, 0, 25), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Text = text .. ": " .. toggles[name], TextColor3 = Color3.fromRGB(60, 255, 120), Font = Enum.Font.Code, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left }, container)
+	local sliderBg = create("Frame", { Size = UDim2.new(1, -20, 0, 10), Position = UDim2.new(0, 10, 0, 30), BackgroundColor3 = Color3.fromRGB(10, 15, 12) }, container)
+	create("UICorner", { CornerRadius = UDim.new(1, 0) }, sliderBg)
+	local sliderFill = create("Frame", { Size = UDim2.new((toggles[name] - min) / (max - min), 0, 1, 0), BackgroundColor3 = Color3.fromRGB(0, 255, 100) }, sliderBg)
+	create("UICorner", { CornerRadius = UDim.new(1, 0) }, sliderFill)
+	local btn = create("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "" }, sliderBg)
+
+	local draggingSlider = false
+	local function updateSlider(input)
+		local pct = math.clamp((input.Position.X - sliderBg.AbsolutePosition.X) / sliderBg.AbsoluteSize.X, 0, 1)
+		local val = math.floor(min + ((max - min) * pct))
+		sliderFill.Size = UDim2.new(pct, 0, 1, 0)
+		label.Text = text .. ": " .. val
+		toggles[name] = val
+	end
+
+	btn.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then draggingSlider = true; updateSlider(input) end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if draggingSlider and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then updateSlider(input) end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then draggingSlider = false end
+	end)
+end
+
+create("TextLabel", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, Text = "// COMBAT & MOVEMENT", TextColor3 = Color3.fromRGB(80, 150, 105), Font = Enum.Font.Code, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1 }, scroll)
+createToggle("aimAssist", "PRIORITY AIM ASSIST", 2)
+createToggle("antiAim", "TRUE DSYNC (GLITCH)", 3)
+createSlider("walkspeed", "WALKSPEED", 16, 50, 4)
+createToggle("jump", "INFINITE JUMP", 5)
+
+create("TextLabel", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, Text = "// VISUALS & UTILITY", TextColor3 = Color3.fromRGB(80, 150, 105), Font = Enum.Font.Code, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 6 }, scroll)
+createToggle("chams", "ROLE CHAMS (ESP)", 7)
+createToggle("autoGrab", "AUTO GRAB GUN (FIXED)", 8)
+
+-- Dragging Logic
+local dragging, dragStart, startPos
+header.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true; dragStart = input.Position; startPos = panel.Position
+	end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
+		local delta = input.Position - dragStart
+		panel.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+end)
+
+closeBtn.Activated:Connect(function() panel.Visible = false; reopenBtn.Visible = true end)
+reopenBtn.Activated:Connect(function() panel.Visible = true; reopenBtn.Visible = false end)
+
+-- ==========================================
+-- MM2 LOGIC (ROLES, AIM, GRAB, DSYNC)
+-- ==========================================
+
+local function checkRole(player)
+	local function scanItems(folder)
+		if not folder then return nil end
+		for _, item in pairs(folder:GetChildren()) do
+			if item:IsA("Tool") then
+				local itemName = item.Name:lower()
+				if item:FindFirstChild("KnifeServer") or item:FindFirstChild("KnifeClient") or itemName:find("knife") or itemName:find("blade") or itemName:find("batwing") then
+					return "murderer"
+				end
+				if item:FindFirstChild("GunServer") or item:FindFirstChild("GunClient") or itemName:find("gun") or itemName:find("revolver") or itemName:find("blaster") then
+					return "sheriff"
+				end
+			end
+		end
+		return nil
+	end
+	return scanItems(player.Character) or scanItems(player:FindFirstChild("Backpack")) or "innocent"
+end
+
+-- Role & Chams Loop
+task.spawn(function()
+	while task.wait(1) do
+		for _, player in ipairs(Players:GetPlayers()) do
+			playerRoles[player.UserId] = checkRole(player)
+			
+			if player ~= localPlayer and player.Character then
+				local role = playerRoles[player.UserId] or "innocent"
+				local highlight = player.Character:FindFirstChild("MM2Chams")
+				if toggles.chams then
+					if not highlight then
+						highlight = Instance.new("Highlight", player.Character)
+						highlight.Name = "MM2Chams"
+					end
+					highlight.Adornee = player.Character
+					highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					highlight.FillColor = ROLE_COLORS[role]
+					highlight.FillTransparency = 0.5
+					highlight.OutlineColor = ROLE_COLORS[role]
+					highlight.OutlineTransparency = 0
+					highlight.Enabled = true
+				else
+					if highlight then highlight:Destroy() end
+				end
+			end
+		end
+	end
+end)
+
+-- ==========================================
+-- 100% WORKING GRAB DROP GUN
+-- ==========================================
+task.spawn(function()
+	local grabCooldown = false
+	while task.wait(0.1) do
+		if toggles.autoGrab and not grabCooldown then
+			local hrp = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+			local myRole = playerRoles[localPlayer.UserId] or "innocent"
+			
+			if hrp and myRole ~= "murderer" and myRole ~= "sheriff" then
+				local gunDrop = workspace:FindFirstChild("GunDrop") or (workspace:FindFirstChild("Normal") and workspace.Normal:FindFirstChild("GunDrop"))
+				
+				if gunDrop then
+					local gunPart = gunDrop:IsA("BasePart") and gunDrop or gunDrop:FindFirstChildWhichIsA("BasePart", true)
+					
+					if gunPart then
+						grabCooldown = true
+						local oldPos = hrp.CFrame
+						
+						-- Teleport sa baril
+						hrp.CFrame = gunPart.CFrame
+						
+						-- Bigyan ng 0.35s ang MM2 server para ma-register na nakuha mo
+						task.wait(0.35)
+						
+						-- Optional Touch Bypass kung sakali
+						if firetouchinterest then
+							firetouchinterest(hrp, gunPart, 0)
+							task.wait(0.05)
+							firetouchinterest(hrp, gunPart, 1)
+						end
+						
+						-- Ibalik kaagad sa orihinal na pwesto
+						if localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart") then
+							localPlayer.Character.HumanoidRootPart.CFrame = oldPos
+						end
+						
+						-- 1.5 Seconds cooldown para hindi mag-lock o ma-stuck ang script
+						task.wait(1.5)
+						grabCooldown = false
+					end
+				end
+			end
+		end
+	end
+end)
+
+-- ==========================================
+-- TRUE VELOCITY DSYNC (NO FLING, NO SHAKE)
+-- ==========================================
+local realVelocity = Vector3.zero
+
+-- 1. Ibalik ang totoong velocity bago gumalaw ang physics para normal ang paningin mo
+RunService.PreSimulation:Connect(function()
+	if toggles.antiAim then
+		local hrp = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if hrp then hrp.AssemblyLinearVelocity = realVelocity end
+	end
+end)
+
+-- 2. I-spoof ang velocity bago mag-send ng data sa server para mag-glitch ka sa kanila
+RunService.Heartbeat:Connect(function()
+	if toggles.antiAim then
+		local hrp = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			realVelocity = hrp.AssemblyLinearVelocity
+			hrp.AssemblyLinearVelocity = Vector3.new(0, 50000, 0)
+		end
+	end
+end)
+
+-- ==========================================
+-- PERFECT CENTER AIM ASSIST & WALKSPEED
+-- ==========================================
+local function getPriority(targetPlayer)
+	local myRole = playerRoles[localPlayer.UserId] or "innocent"
+	local theirRole = playerRoles[targetPlayer.UserId] or "innocent"
+	
+	if myRole == "sheriff" then
+		return theirRole == "murderer" and 1 or 999
+	elseif myRole == "murderer" then
+		if theirRole == "sheriff" then return 1 end
+		if theirRole == "innocent" then return 2 end
+		return 999
+	else
+		return theirRole == "murderer" and 1 or 999
+	end
+end
+
+-- Gumamit ng BindToRenderStep para i-override ang mobile camera at walang alog
+RunService:BindToRenderStep("MM2AimAssist", Enum.RenderPriority.Camera.Value + 1, function()
+	local character = localPlayer.Character
+	if not character then return end
+	
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not hrp or humanoid.Health <= 0 then return end
+
+	-- WALKSPEED APPLY
+	humanoid.WalkSpeed = toggles.walkspeed > 16 and toggles.walkspeed or 16
+
+	-- AIM ASSIST LOGIC
+	if toggles.aimAssist then
+		local nearest = nil
+		local bestPriority = 999
+		local shortest = math.huge
+		
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= localPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+				local eHum = p.Character:FindFirstChildOfClass("Humanoid")
+				if eHum and eHum.Health > 0 then
+					local priority = getPriority(p)
+					
+					if priority <= bestPriority then
+						local dist = (hrp.Position - p.Character.HumanoidRootPart.Position).Magnitude
+						if priority < bestPriority or dist < shortest then
+							bestPriority = priority
+							shortest = dist
+							nearest = p
+						end
+					end
+				end
+			end
+		end
+		
+		if nearest and bestPriority ~= 999 then
+			local camera = workspace.CurrentCamera
+			-- Dinagdagan ng Vector3(0, 1, 0) para sa saktong sentro ng dibdib tumama ang Red X
+			local targetPos = nearest.Character.HumanoidRootPart.Position + Vector3.new(0, 1, 0)
+			camera.CFrame = CFrame.lookAt(camera.CFrame.Position, targetPos)
+		end
+	end
+end)
+
+-- Infinite Jump
+UserInputService.JumpRequest:Connect(function()
+	if toggles.jump and localPlayer.Character then
+		local humanoid = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
+	end
+end)
